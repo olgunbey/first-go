@@ -189,12 +189,12 @@ func (r *AuthHandler) UserHashCodeWithPhoneNumberHandler(w http.ResponseWriter, 
 	}
 	phoneNumber := r.authRepository.UserHashCodeWithPhoneNumber(requestDto.HashCode, requestDto.PhoneNumber)
 
-	if phoneNumber != nil {
+	if phoneNumber == nil {
 		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(&pkg.ResponseDto{
 			Success: false,
 			Data:    map[string]interface{}{},
-			Errors:  []string{err.Error()},
+			Errors:  []string{"Found"},
 		})
 		return
 	}
