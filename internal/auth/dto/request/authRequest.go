@@ -1,5 +1,7 @@
 package request
 
+import "uuid"
+
 type CreateUserRequestDto struct {
 	Name        string
 	PhoneNumber *string
@@ -15,4 +17,9 @@ type LoginForEmailVerificationRequestDto struct {
 
 type LoginForPhoneNumberVerificationRequestDto struct {
 	PhoneNumber string
+}
+
+type UserHashCodeWithPhoneNumberRequestDto struct {
+	PhoneNumber string
+	HashCode    uuid.UUID
 }

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"first-go/internal/auth/model"
 	"first-go/pkg"
 	"time"
@@ -60,4 +61,22 @@ func (r *AuthRepository) UserVerificationWithPhoneNumber(ctx context.Context, ph
 	}
 
 	return &userHashCode, nil
+}
+
+func (r *AuthRepository) UserHashCodeWithPhoneNumber(hashCode uuid.UUID, phoneNumber string) *string {
+
+	var userHashCode model.UserHashCode
+	err := r.gormDB.Where("phone_number = ? and hash_code = ?", phoneNumber, hashCode).Take(&userHashCode).Error
+
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+	}
+	return &userHashCode.PhoneNumber
+}
+
+func (r *AuthRepository) TtlUserHashCode(hashCode uuid.UUID) {
+
+	r.gormDB.Where("hash_Code = ?", hashCode).Delete(&model.UserHashCode{})
 }

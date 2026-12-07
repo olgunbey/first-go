@@ -151,7 +151,7 @@ func (r *AuthHandler) LoginForPhoneNumberVerification(w http.ResponseWriter, h *
 
 	w.WriteHeader(http.StatusCreated)
 	if err := json.NewEncoder(w).Encode(&pkg.ResponseDto{
-		Success: false,
+		Success: true,
 		Data: response.LoginForPhoneNumberVerificationResponseDto{
 			HashCode:    userHashCode.HashCode.String(),
 			PhoneNumber: requestDto.PhoneNumber,
@@ -166,4 +166,58 @@ func (r *AuthHandler) LoginForPhoneNumberVerification(w http.ResponseWriter, h *
 		})
 		return
 	}
+
+	time.AfterFunc(1*time.Minute, func() {
+		r.authRepository.TtlUserHashCode(userHashCode.HashCode)
+	})
+}
+
+func (r *AuthHandler) UserHashCodeWithPhoneNumberHandler(w http.ResponseWriter, h *http.Request) {
+	h.Header.Set("Content-Type", "application/json")
+
+	var requestDto request.UserHashCodeWithPhoneNumberRequestDto
+	err := json.NewDecoder(h.Body).Decode(&requestDto)
+
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(&pkg.ResponseDto{
+			Success: false,
+			Data:    map[string]interface{}{},
+			Errors:  []string{err.Error()},
+		})
+		return
+	}
+	phoneNumber := r.authRepository.UserHashCodeWithPhoneNumber(requestDto.HashCode, requestDto.PhoneNumber)
+
+	if phoneNumber != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(&pkg.ResponseDto{
+			Success: false,
+			Data:    map[string]interface{}{},
+			Errors:  []string{err.Error()},
+		})
+		return
+	}
+
+	accesstoken, err := pkg.GenerateAccessToken("email", 1)
+	refreshtoken, err := pkg.GenerateRefreshToken()
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(&pkg.ResponseDto{
+			Success: false,
+			Data:    map[string]interface{}{},
+			Errors:  []string{err.Error()},
+		})
+		return
+	}
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(&pkg.ResponseDto{
+		Success: true,
+		Data: response.LoginForEmailVerificationResponseDto{
+			AccessToken:         accesstoken,
+			RefreshToken:        *refreshtoken,
+			AccessTokenLifeTime: time.Now().Add(50 * time.Second),
+		},
+		Errors: []string{},
+	})
 }
