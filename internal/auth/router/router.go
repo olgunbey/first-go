@@ -19,7 +19,8 @@ func NewAuthRoter(gorm *gorm.DB) {
 	r.Route("/auth", func(r chi.Router) {
 		r.Post("/createUser", authHandler.CreateUser)
 		r.Post("/loginForEmail", authHandler.LoginForEmailVerification)
-		r.Post("/loginForPhoneNumber", authHandler.LoginForPhoneNumberVerification)
+		r.Post("/verificationForPhoneNumber", authHandler.LoginForPhoneNumberVerification)
+		r.Post("/loginWithPhoneNumber", authHandler.UserHashCodeWithPhoneNumberHandler)
 	})
 
 	http.ListenAndServe(":81", r)
