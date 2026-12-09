@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	channelconsumer "first-go/internal/auth/channelConsumer"
 	"first-go/internal/auth/dto/request"
 	"first-go/internal/auth/dto/response"
 	"first-go/internal/auth/model"
@@ -28,6 +29,7 @@ func NewAuthHandler(authRepo *repository.AuthRepository) *AuthHandler {
 			authRepository: authRepo,
 		}
 	}
+	go channelconsumer.AuthConsumer()
 	return authHandler
 }
 
@@ -110,16 +112,20 @@ func (r *AuthHandler) LoginForEmailVerification(w http.ResponseWriter, h *http.R
 
 	accesstoken, err := pkg.GenerateAccessToken(requestDto.Email, 1)
 	refreshtoken, err := pkg.GenerateRefreshToken()
+	responseData := &response.LoginForEmailVerificationResponseDto{
+		AccessToken:         accesstoken,
+		RefreshToken:        *refreshtoken,
+		AccessTokenLifeTime: time.Now().Add(50 * time.Second),
+	}
+
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(&pkg.ResponseDto{
 		Success: true,
-		Data: response.LoginForEmailVerificationResponseDto{
-			AccessToken:         accesstoken,
-			RefreshToken:        *refreshtoken,
-			AccessTokenLifeTime: time.Now().Add(50 * time.Second),
-		},
-		Errors: []string{},
+		Data:    *responseData,
+		Errors:  []string{},
 	})
+
+	channelconsumer.LoginWithPasswordChannel <- *responseData
 
 }
 
@@ -149,14 +155,15 @@ func (r *AuthHandler) LoginForPhoneNumberVerification(w http.ResponseWriter, h *
 		return
 	}
 
+	responseData := &response.LoginForPhoneNumberVerificationResponseDto{
+		HashCode:    userHashCode.HashCode.String(),
+		PhoneNumber: requestDto.PhoneNumber,
+	}
 	w.WriteHeader(http.StatusCreated)
 	if err := json.NewEncoder(w).Encode(&pkg.ResponseDto{
 		Success: true,
-		Data: response.LoginForPhoneNumberVerificationResponseDto{
-			HashCode:    userHashCode.HashCode.String(),
-			PhoneNumber: requestDto.PhoneNumber,
-		},
-		Errors: []string{},
+		Data:    *responseData,
+		Errors:  []string{},
 	}); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(&pkg.ResponseDto{
@@ -166,6 +173,8 @@ func (r *AuthHandler) LoginForPhoneNumberVerification(w http.ResponseWriter, h *
 		})
 		return
 	}
+
+	channelconsumer.LoginWithPhoneNumberChannel <- *responseData
 
 	time.AfterFunc(1*time.Minute, func() {
 		r.authRepository.TtlUserHashCode(userHashCode.HashCode)
